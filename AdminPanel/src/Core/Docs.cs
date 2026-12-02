@@ -203,7 +203,7 @@ namespace AdminPanel
             D("StoreClient.cooldown", Loc.T("冷却天数"), Loc.T("此类顾客再次出现前的冷却。"));
 
             // ================= StoreReputation 势力 =================
-            D("StoreReputation.amount", Loc.T("声望值"), Loc.T("该势力对你的态度，约 -100 ~ +100。每 ±20 档解锁一个正面/负面势力特性（见下方列表）。"), Loc.T("越高越友好，买卖价格与特殊顾客都更好。"));
+            D("StoreReputation.amount", Loc.T("声望值"), Loc.T("范围 −200 至 +200，可直接输入小数。各项势力特性的阈值见下方列表。"), Loc.T("越高越友好，买卖价格与特殊顾客都更好。"));
             D("StoreReputation.strength", Loc.T("势力实力"), Loc.T("每天会累加到影响力上。"));
             D("StoreReputation.influence", Loc.T("势力影响力"), Loc.T("势力行动的资源。"));
             D("StoreReputation.maxInfluence", Loc.T("影响力上限"), null);

@@ -52,8 +52,8 @@ namespace AdminPanel
                 "被揭露后价格按实际情况下调；卖给会检查这一项的顾客时会被当场揭穿，势力声望 −1。",
                 "自己用对应工具检查后再定价；或卖给不会检查的顾客。"),
             D(IssueKind.FakeStats, "假", "数值造假", new Color(0.95f, 0.9f, 0.32f), true,
-                "耐久度或金属纯度显示值与真实值不同（DURABILITY_FAKE / INGOT_PURITY_FAKE 标签）。",
-                "显示的耐久/纯度是假的，真实价值更低。", "用手电筒或探测器检查金属锭；按真实值定价。"),
+                "耐久度带有造假标签，或金属锭的标注纯度与实际纯度不同。",
+                "显示值可能影响估价。", "按面板列出的实际耐久度或纯度定价。"),
             D(IssueKind.Toxic, "毒", "有毒/致命", new Color(0.55f, 0.92f, 0.3f), true,
                 "化学品被判定为有毒或达到致死剂量。",
                 "使用或卖给顾客会造成中毒甚至死亡。", "不要使用；谨慎出售。"),
@@ -155,8 +155,16 @@ namespace AdminPanel
             // 数值造假
             if (Safe.Get(() => it.IsTag("DURABILITY_FAKE_TAG")))
                 Add(IssueKind.FakeStats, Loc.T("耐久度显示 ") + Safe.Get(() => DurabilityHelper.GetFakeDisplayString(it)) + Loc.T("，实际 ") + Safe.Get(() => DurabilityHelper.GetRealDisplayString(it)));
-            if (Safe.Get(() => it.IsTag("INGOT_PURITY_FAKE_TAG")))
-                Add(IssueKind.FakeStats, Loc.T("纯度显示 ") + Safe.Get(() => IngotPurityHelper.GetFakePurity(it)) + Loc.T("，实际 ") + Safe.Get(() => IngotPurityHelper.GetPurity(it)));
+            if (Safe.Get(() => it.IsTag(IngotPurityHelper.INGOT_PURITY_TAG) && it.IsTag(IngotPurityHelper.INGOT_PURITY_FAKE_TAG)))
+            {
+                string shown = Safe.Get(() => IngotPurityHelper.GetFakePurity(it));
+                string actual = Safe.Get(() => IngotPurityHelper.GetPurity(it));
+                if (shown != actual && !string.IsNullOrEmpty(shown) && !string.IsNullOrEmpty(actual) &&
+                    IngotPurityHelper.ingotPurities.TryGetValue(shown, out var shownPurity) &&
+                    IngotPurityHelper.ingotPurities.TryGetValue(actual, out var actualPurity))
+                    Add(IssueKind.FakeStats, Loc.T("纯度显示 ") + Ui.StripTags(shownPurity.itemCondition.display) +
+                        Loc.T("，实际 ") + Ui.StripTags(actualPurity.itemCondition.display));
+            }
 
             // 毒 / 错标
             if (Safe.Get(() => ChemicalFeedbackHelper.IsLethal(it))) Add(IssueKind.Toxic, Loc.T("致命，致死剂量 ") + Safe.Get(() => ChemicalFeedbackHelper.GetLethalDose(it)));

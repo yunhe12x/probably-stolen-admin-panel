@@ -294,10 +294,10 @@ namespace AdminPanel
                 bool any = false;
                 foreach (var f in selected.itemFeatures)
                 {
-                    string tool = Safe.Get(() => f.GetToolNeeded());
+                    string tool = ItemTruth.InspectionToolName(f);
                     if (string.IsNullOrEmpty(tool)) continue;
                     any = true;
-                    GUILayout.Label("• " + Ui.StripTags(Safe.Get(() => f.GetCategory())) + " → " + ItemTruth.ToolName(tool), Ui.Value);
+                    GUILayout.Label("• " + Ui.StripTags(Safe.Get(() => f.GetCategory())) + " → " + tool, Ui.Value);
                 }
                 if (!any) Ui.Note(Loc.T("无需工具 / 无隐藏特征。"));
                 Ui.EndSection();
@@ -470,7 +470,7 @@ namespace AdminPanel
             {
                 StoreReputation rr = r;
                 Ui.BeginSection(Ui.StripTags(r.factionDisplay) + "  " + Ui.Col("[" + r.factionId + "]", Ui.Dim));
-                Ui.SliderRow(Loc.T("声望"), (float)r.GetReputationExact(), -100, 100, v => { rr.SetReputation(v); StoreReputation.UpdateReputation(); }, Docs.Get("StoreReputation.amount"), "amount", true, "rep." + r.factionId);
+                Ui.SliderRow(Loc.T("声望"), r.GetReputationExact(), -200, 200, rr.SetReputation, Docs.Get("StoreReputation.amount"), "amount", whole: false, lockKey: "rep." + r.factionId);
                 Ui.InfoRow(Loc.T("状态"), Ui.StripTags(Safe.Get(() => StoreReputation.GetReputationStatus(rr.GetReputation()))));
                 Ui.IntRow(Loc.T("实力"), r.strength, v => rr.strength = v, Docs.Get("StoreReputation.strength"), "strength");
                 Ui.IntRow(Loc.T("影响力"), r.influence, v => rr.influence = v, Docs.Get("StoreReputation.influence"), "influence", 1, 10);

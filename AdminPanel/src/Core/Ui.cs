@@ -279,7 +279,7 @@ namespace AdminPanel
             Hint(doc != null ? Loc.T(doc.Title) + (raw != null ? "  (" + raw + ")" : "") : label, doc != null ? doc.Describe() : (raw != null ? Loc.T("字段：") + raw + Loc.T("\n（暂无人工说明，可参考字段名含义；修改前建议先记下原值）") : null));
         }
 
-        public static void IntRow(string label, int value, Action<int> set, Doc doc = null, string raw = null, int step = 1, int bigStep = 0, string lockKey = null, int? min = null, int? max = null)
+        public static void IntRow(string label, int value, Action<int> set, Doc doc = null, string raw = null, int step = 1, int bigStep = 0, string lockKey = null, int? min = null, int? max = null, bool showDefault = true)
         {
             if (lockKey != null) { var s0 = set; set = v => { s0(v); Locks.Refresh(lockKey, v); }; }
             GUILayout.BeginHorizontal();
@@ -294,7 +294,7 @@ namespace AdminPanel
             if (GUILayout.Button("+", ButtonSmall, GUILayout.Width(26))) set(Clamp(value + step, min, max));
             if (bigStep > 0 && GUILayout.Button("+" + bigStep, ButtonSmall, GUILayout.Width(52))) set(Clamp(value + bigStep, min, max));
             if (lockKey != null) LockButton(lockKey, () => value, o => set((int)o), doc?.Title ?? label);
-            if (doc != null && doc.Vanilla != null) { GUILayout.Label(Loc.T("默认 ") + doc.Vanilla, LabelSmall, GUILayout.Width(90)); }
+            if (showDefault && doc?.Vanilla != null) { GUILayout.Label(Loc.T("默认 ") + doc.Vanilla, LabelSmall, GUILayout.Width(90)); }
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
         }
@@ -316,7 +316,7 @@ namespace AdminPanel
             GUILayout.EndHorizontal();
         }
 
-        public static void FloatRow(string label, float value, Action<float> set, Doc doc = null, string raw = null, float step = 0.1f, string lockKey = null)
+        public static void FloatRow(string label, float value, Action<float> set, Doc doc = null, string raw = null, float step = 0.1f, string lockKey = null, bool showDefault = true)
         {
             if (lockKey != null) { var s0 = set; set = v => { s0(v); Locks.Refresh(lockKey, v); }; }
             GUILayout.BeginHorizontal();
@@ -329,7 +329,7 @@ namespace AdminPanel
             if (GUILayout.Button("−", ButtonSmall, GUILayout.Width(26))) set((float)Math.Round(value - step, 4));
             if (GUILayout.Button("+", ButtonSmall, GUILayout.Width(26))) set((float)Math.Round(value + step, 4));
             if (lockKey != null) LockButton(lockKey, () => value, o => set((float)o), doc?.Title ?? label);
-            if (doc != null && doc.Vanilla != null) GUILayout.Label(Loc.T("默认 ") + doc.Vanilla, LabelSmall, GUILayout.Width(90));
+            if (showDefault && doc?.Vanilla != null) GUILayout.Label(Loc.T("默认 ") + doc.Vanilla, LabelSmall, GUILayout.Width(90));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
         }
@@ -352,24 +352,29 @@ namespace AdminPanel
         }
 
         public static void SliderRow(string label, float value, float min, float max, Action<float> set, Doc doc = null, string raw = null, bool whole = true, string lockKey = null)
+            => SliderRow(label, (double)value, min, max, v => set((float)v), doc, raw, whole, lockKey);
+
+        public static void SliderRow(string label, double value, float min, float max, Action<double> set, Doc doc = null, string raw = null, bool whole = true, string lockKey = null)
         {
             if (lockKey != null) { var s0 = set; set = v => { s0(v); Locks.Refresh(lockKey, v); }; }
             GUILayout.BeginHorizontal();
             RowLabel(label, doc, raw);
-            float nv = GUILayout.HorizontalSlider(value, min, max, GUILayout.Width(220));
-            if (whole) nv = Mathf.Round(nv);
-            if (Math.Abs(nv - value) > 0.0001f) set(nv);
-            NumberInput(raw ?? label, whole ? ((int)value).ToString() : value.ToString("0.##", CultureInfo.InvariantCulture), s =>
+            float displayed = Mathf.Clamp((float)value, min, max);
+            float next = GUILayout.HorizontalSlider(displayed, min, max, GUILayout.Width(220));
+            if (next != displayed) set(whole ? Mathf.Round(next) : next);
+            NumberInput(lockKey ?? raw ?? label, value.ToString(whole ? "0" : "R", CultureInfo.InvariantCulture), s =>
             {
-                if (float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) { set(Mathf.Clamp(v, min, max)); return true; }
-                return false;
-            }, 70f);
-            if (lockKey != null) LockButton(lockKey, () => value, o => set((float)o), doc?.Title ?? label);
+                if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) || double.IsNaN(v) || double.IsInfinity(v))
+                    return false;
+                set(Math.Clamp(v, min, max));
+                return true;
+            }, whole ? 70f : 110f);
+            if (lockKey != null) LockButton(lockKey, () => value, o => set((double)o), doc?.Title ?? label);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
         }
 
-        public static void BoolRow(string label, bool value, Action<bool> set, Doc doc = null, string raw = null, string lockKey = null)
+        public static void BoolRow(string label, bool value, Action<bool> set, Doc doc = null, string raw = null, string lockKey = null, bool showDefault = true)
         {
             if (lockKey != null) { var s0 = set; set = v => { s0(v); Locks.Refresh(lockKey, v); }; }
             GUILayout.BeginHorizontal();
@@ -377,7 +382,7 @@ namespace AdminPanel
             bool nv = Check(value, value ? Loc.T("是 / 开") : Loc.T("否 / 关"), GUILayout.Width(110));
             if (nv != value) set(nv);
             if (lockKey != null) LockButton(lockKey, () => value, o => set((bool)o), doc?.Title ?? label);
-            if (doc != null && doc.Vanilla != null) GUILayout.Label(Loc.T("默认 ") + doc.Vanilla, LabelSmall, GUILayout.Width(90));
+            if (showDefault && doc?.Vanilla != null) GUILayout.Label(Loc.T("默认 ") + doc.Vanilla, LabelSmall, GUILayout.Width(90));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
         }

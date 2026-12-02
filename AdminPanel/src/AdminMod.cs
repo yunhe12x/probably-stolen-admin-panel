@@ -32,11 +32,14 @@ namespace AdminPanel
             host = new GameObject("AdminPanelHost");
             UnityEngine.Object.DontDestroyOnLoad(host);
             host.AddComponent<AdminHost>();
+            ModHook.OnGameLoadedInit += DifficultyOverrides.Reset;
             Log.Add(Loc.T("管理员面板已加载。按 ") + AdminHost.ToggleKey + Loc.T(" 打开/关闭。"));
         }
 
         public void OnDisable()
         {
+            ModHook.OnGameLoadedInit -= DifficultyOverrides.Reset;
+            DifficultyOverrides.Reset();
             if (host != null) UnityEngine.Object.Destroy(host);
             host = null;
         }

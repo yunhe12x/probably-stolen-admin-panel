@@ -185,28 +185,21 @@ namespace AdminPanel
     // ============================ 难度规则 ============================
     public static class TabDifficulty
     {
-        static int compare = 1;
+        static string compareId;
         public static void Draw()
         {
             Ui.H1(Loc.T("难度规则"));
             Difficulty cur = Safe.Get(() => Difficulty.Current);
-            DifficultyRules r = cur?.rules;
+            DifficultyRules preset = cur == null ? null : Difficulty.Get(cur.id)?.rules;
+            DifficultyRules r = DifficultyOverrides.Edit(cur);
             if (r == null) { Ui.Note(Loc.T("无法读取难度。")); return; }
-            Ui.Para(Loc.T("当前：") + Ui.B(Safe.Get(() => cur.GetTitle(), cur.id)) + Loc.T("（") + cur.id + Loc.T("）。修改立即生效于本次游戏进程；勾选「自动应用」并点「保存为自定义覆盖」后，以后每次开新局/读档都会自动套用。右侧对比列显示某个原版难度的值。"));
+            Ui.Para(Loc.T("当前：") + Ui.B(Safe.Get(() => cur.GetTitle(), cur.id)) + Loc.T("（") + cur.id + Loc.T("）。修改立即生效。保存后会在开新局或读档时自动应用。右侧参考值默认跟随当前难度。"));
             GUILayout.BeginHorizontal();
-            Cheats.ApplyDifficultyOverrides.Set(Ui.Toggle(Cheats.ApplyDifficultyOverrides, Cheats.ApplyDifficultyOverrides.Label, Cheats.ApplyDifficultyOverrides.Hint));
-            if (Ui.Btn(Loc.T("保存为自定义覆盖"), Loc.T("把当前所有规则值保存（与'普通'难度不同的部分），开局/读档时自动写回。"), Ui.ButtonPrimary))
-            {
-                DifficultyOverrides.Values.Clear();
-                DifficultyRules n = Difficulty.Normal.rules;
-                foreach (var f in typeof(DifficultyRules).GetFields())
-                {
-                    object a = f.GetValue(r), b = f.GetValue(n);
-                    if (!Equals(a, b)) DifficultyOverrides.Values[f.Name] = Convert.ToString(a, CultureInfo.InvariantCulture);
-                }
-                DifficultyOverrides.Save(); Log.Add(Loc.T("保存难度覆盖 ") + DifficultyOverrides.Values.Count + Loc.T(" 项"));
-            }
-            if (Ui.Btn(Loc.T("清除覆盖"), Loc.T("删除保存的自定义覆盖。"), Ui.ButtonSmall)) { DifficultyOverrides.Values.Clear(); DifficultyOverrides.Save(); }
+            DifficultyOverrides.SetAutoApply(Ui.Toggle(Cheats.ApplyDifficultyOverrides, Cheats.ApplyDifficultyOverrides.Label, Cheats.ApplyDifficultyOverrides.Hint));
+            if (preset != null && Ui.Btn(Loc.T("保存为自定义覆盖"), Loc.T("保存与当前难度预设不同的参数，并开启自动应用。"), Ui.ButtonPrimary))
+                DifficultyOverrides.Save(r, preset);
+            if (Ui.Btn(Loc.T("清除覆盖"), Loc.T("删除保存的自定义覆盖。"), Ui.ButtonSmall))
+                DifficultyOverrides.Clear();
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -214,23 +207,26 @@ namespace AdminPanel
             var all = Safe.Get(() => Difficulty.GetAll(), new List<Difficulty>());
             foreach (var d in all)
                 if (Ui.Btn(Safe.Get(() => d.GetTitle(), d.id), Loc.T("把 ") + d.id + Loc.T(" 难度的全部规则复制到当前难度。"), Ui.ButtonSmall))
-                    foreach (var f in typeof(DifficultyRules).GetFields()) f.SetValue(r, f.GetValue(d.rules));
+                    foreach (var f in DifficultyOverrides.Fields) f.SetValue(r, f.GetValue(d.rules));
             GUILayout.FlexibleSpace();
             GUILayout.Label(Loc.T("对比："), Ui.Label, GUILayout.Width(50));
-            compare = Ui.Choice(Mathf.Clamp(compare, 0, Math.Max(0, all.Count - 1)), all.Select(d => d.id).ToArray(), all.Count, Ui.ButtonSmall);
+            string[] comparisons = new[] { Loc.T("跟随当前难度") }.Concat(all.Select(d => d.id)).ToArray();
+            int compare = Ui.Choice(all.FindIndex(d => d.id == compareId) + 1, comparisons, comparisons.Length, Ui.ButtonSmall);
+            Difficulty comparison = compare == 0 ? null : all[compare - 1];
+            compareId = comparison?.id;
             GUILayout.EndHorizontal();
-            DifficultyRules cmp = all.Count > compare ? all[compare].rules : null;
+            DifficultyRules cmp = comparison?.rules ?? preset;
             Ui.Sep();
-            foreach (var f in typeof(DifficultyRules).GetFields())
+            foreach (var f in DifficultyOverrides.Fields)
             {
                 Doc doc = Docs.Get("DifficultyRules." + f.Name);
                 FieldInfo fi = f;
                 GUILayout.BeginHorizontal();
                 GUILayout.BeginVertical();
                 object v = f.GetValue(r);
-                if (f.FieldType == typeof(int)) Ui.IntRow(f.Name, (int)v, x => fi.SetValue(r, x), doc, f.Name, 1, 10);
-                else if (f.FieldType == typeof(float)) Ui.FloatRow(f.Name, (float)v, x => fi.SetValue(r, x), doc, f.Name, 0.05f);
-                else if (f.FieldType == typeof(bool)) Ui.BoolRow(f.Name, (bool)v, x => fi.SetValue(r, x), doc, f.Name);
+                if (f.FieldType == typeof(int)) Ui.IntRow(f.Name, (int)v, x => fi.SetValue(r, x), doc, f.Name, 1, 10, showDefault: false);
+                else if (f.FieldType == typeof(float)) Ui.FloatRow(f.Name, (float)v, x => fi.SetValue(r, x), doc, f.Name, 0.05f, showDefault: false);
+                else if (f.FieldType == typeof(bool)) Ui.BoolRow(f.Name, (bool)v, x => fi.SetValue(r, x), doc, f.Name, showDefault: false);
                 GUILayout.EndVertical();
                 if (cmp != null)
                 {
@@ -576,7 +572,7 @@ namespace AdminPanel
                 case 3: FieldEditor.Draw(p.healthData, typeof(HealthData).GetFields(), "HealthData", filter); break;
                 case 4: FieldEditor.Draw(p.storeClientManager, typeof(StoreClientManager).GetFields(), "StoreClientManager", filter); break;
                 case 5: if (Game.CurrentClient == null) Ui.Note(Loc.T("没有当前顾客。")); else FieldEditor.Draw(Game.CurrentClient, typeof(StoreClient).GetFields(), "StoreClient", filter); break;
-                case 6: FieldEditor.Draw(Safe.Get(() => Difficulty.Rules), typeof(DifficultyRules).GetFields(), "DifficultyRules", filter); break;
+                case 6: FieldEditor.Draw(Safe.Get(() => DifficultyOverrides.Edit(Difficulty.Current)), DifficultyOverrides.Fields, "DifficultyRules", filter); break;
             }
         }
     }

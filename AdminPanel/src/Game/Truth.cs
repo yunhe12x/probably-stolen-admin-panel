@@ -163,12 +163,12 @@ namespace AdminPanel
             var h = Hidden(f);
             int fake = Safe.Get(() => ShownMod(f)), real = Safe.Get(() => f.GetActualValueModifier());
             string shown = Ui.StripTags(Safe.Get(() => f.GetBaseFakeDisplay(), "")), truth = Ui.StripTags(Safe.Get(() => f.GetBaseRealDisplay(), ""));
-            string tool = Safe.Get(() => f.GetToolNeeded());
+            string tool = InspectionToolName(f);
             string s = FeatureName(f, cat) + Loc.T("：");
             if (shown.Length > 0 && truth.Length > 0 && shown != truth) s += Loc.T("看起来「") + shown + Loc.T("」，实际「") + truth + Loc.T("」，");
             s += Loc.T("价值修正 ") + Signed(fake) + "% → " + Signed(real) + "%";
             s += h == HiddenKind.Upside ? Loc.T("（揭露后涨价）") : Loc.T("（揭露后降价）");
-            if (!string.IsNullOrEmpty(tool)) s += Loc.T("，用「") + ToolName(tool) + Loc.T("」可查出");
+            if (!string.IsNullOrEmpty(tool)) s += Loc.T("，用「") + tool + Loc.T("」可查出");
             return s;
         }
 
@@ -230,12 +230,21 @@ namespace AdminPanel
 
         static string Signed(int v) => v > 0 ? "+" + v : v.ToString();
 
-        public static string ToolName(string t)
+        public static string InspectionToolName(ItemFeature feature)
         {
-            switch (t)
+            string tool = Safe.Get(() => feature.GetToolNeeded());
+            // Metal purity check IDs belong to customer negotiations.
+            return tool == NegociationHelper.CHECK_INGOT_FLASHLIGHT || tool == NegociationHelper.CHECK_INGOT_DETECTOR
+                ? null
+                : ToolName(tool);
+        }
+
+        public static string ToolName(string tool)
+        {
+            switch (tool)
             {
-                case "CHECK_INGOT_FLASHLIGHT": return Loc.T("手电筒(金属锭)");
-                case "CHECK_INGOT_DETECTOR": return Loc.T("探测器(金属锭)");
+                case NegociationHelper.CHECK_INGOT_FLASHLIGHT: return Loc.T("检查金属锭低纯度");
+                case NegociationHelper.CHECK_INGOT_DETECTOR: return Loc.T("检查金属锭纯度");
                 case "CHECK_OPEN_BOX": return Loc.T("开箱检查");
                 case "CHECK_RUST": return Loc.T("检查锈蚀");
                 case "CHECK_DENTED": return Loc.T("检查凹痕");
@@ -244,7 +253,7 @@ namespace AdminPanel
                 case "CHECK_WATER_FLASHLIGHT": return Loc.T("手电筒(水)");
                 case "CHECK_WATER_STRIP": return Loc.T("试纸(水)");
             }
-            return t;
+            return tool;
         }
 
         /// <summary>写到游戏原生 tooltip 中的精简版。</summary>

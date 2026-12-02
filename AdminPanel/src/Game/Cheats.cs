@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
@@ -327,49 +326,11 @@ namespace AdminPanel
                 }
                 if (StartBonusCash != 0 || StartBonusFavor != 0 || !string.IsNullOrEmpty(StartBonusItems)) Log.Add(Loc.T("已发放开局奖励"));
             });
-            if (ApplyDifficultyOverrides) DifficultyOverrides.Apply();
         }
 
         public static void OnGameLoaded()
         {
-            if (ApplyDifficultyOverrides) DifficultyOverrides.Apply();
             ApplyContainerOverrides();
-        }
-    }
-
-    /// <summary>难度规则覆盖：持久保存用户在难度页修改过的字段，开局/读档自动写回。</summary>
-    public static class DifficultyOverrides
-    {
-        public static Dictionary<string, string> Values = new Dictionary<string, string>();
-
-        public static void Load()
-        {
-            Values.Clear();
-            foreach (string part in Settings.GetString("difficulty_overrides", "").Split(';'))
-            {
-                int i = part.IndexOf('=');
-                if (i > 0) Values[part.Substring(0, i)] = part.Substring(i + 1);
-            }
-        }
-
-        public static void Save() { Settings.SetString("difficulty_overrides", string.Join(";", Values.Select(kv => kv.Key + "=" + kv.Value))); Settings.Save(); }
-
-        public static void Apply()
-        {
-            DifficultyRules r = Safe.Get(() => Difficulty.Rules);
-            if (r == null || Values.Count == 0) return;
-            foreach (var f in typeof(DifficultyRules).GetFields())
-            {
-                if (!Values.TryGetValue(f.Name, out string v)) continue;
-                try
-                {
-                    if (f.FieldType == typeof(int)) f.SetValue(r, int.Parse(v, CultureInfo.InvariantCulture));
-                    else if (f.FieldType == typeof(float)) f.SetValue(r, float.Parse(v, CultureInfo.InvariantCulture));
-                    else if (f.FieldType == typeof(bool)) f.SetValue(r, bool.Parse(v));
-                }
-                catch { }
-            }
-            Log.Add(Loc.T("已应用自定义难度规则（") + Values.Count + Loc.T(" 项）"));
         }
     }
 
