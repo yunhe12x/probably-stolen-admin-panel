@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Mod>
+  <ID>admin_panel</ID>
+  <Name>Admin Panel 管理员面板</Name>
+  <Author>hans</Author>
+  <ModVersion>1.4.3</ModVersion>
+  <Description>F7 管理员面板 / F6 局势提示小窗（中文 / English 可在标题栏切换）。上帝视角（顾客队列、通缉犯/改造人、赝品赃物、彩票结果）、交易助手（讲价成功率、能卖什么）、开锁/维修需求提示、背包格子彩色高亮、物品/顾客/事件生成、势力、经济、安保、难度规则、开局能力点、容器尺寸、作弊开关与原始字段编辑，每项都有说明。 | F7 admin panel / F6 status HUD, full English UI (toggle EN/中文 in the title bar): god view, trade advisor, repair &amp; unlock hints, inventory highlights, spawners, difficulty rules, cheats and raw field editor.</Description>
+  <GameVersions>
+    <Version>0.46</Version>
+  </GameVersions>
+  <Prerequisites/>
+  <Assemblies>
+    <Assembly>AdminPanel.dll</Assembly>
+  </Assemblies>
+  <Capabilities/>
+</Mod>
