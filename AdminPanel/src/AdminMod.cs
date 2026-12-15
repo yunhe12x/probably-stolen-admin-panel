@@ -15,15 +15,13 @@ namespace AdminPanel
             Manifest = manifest;
             Cheats.LoadPersisted();
             DifficultyOverrides.Load();
-            ModHook.OnCreateTooltipLate += (b, item) =>
-            {
-                if (AdminHost.Quitting) return;
-                if (Cheats.TruthTooltip) Safe.Run("tooltip", () => ItemTruth.AppendToTooltip(b, item));
-                if (Cheats.ReqTooltip) Safe.Run("tooltip-req", () => Requirements.AppendToTooltip(b, item));
-            };
-            ModHook.OnNewGameStarted += Cheats.OnNewGameStarted;
-            ModHook.OnGameLoadedLate += Cheats.OnGameLoaded;
-            ModHelper.AddDebugFunction(ID, ModHelper.DEBUG_CATEGORY_MODDING, Loc.T("打开管理员面板 (Admin Panel)"), () => AdminHost.Visible = true, false);
+        }
+
+        static void AppendTooltip(RichTextBuilder b, GameItem item)
+        {
+            if (AdminHost.Quitting) return;
+            if (Cheats.TruthTooltip) Safe.Run("tooltip", () => ItemTruth.AppendToTooltip(b, item));
+            if (Cheats.ReqTooltip) Safe.Run("tooltip-req", () => Requirements.AppendToTooltip(b, item));
         }
 
         public void OnEnable()
@@ -32,15 +30,27 @@ namespace AdminPanel
             host = new GameObject("AdminPanelHost");
             UnityEngine.Object.DontDestroyOnLoad(host);
             host.AddComponent<AdminHost>();
+            ModHook.OnCreateTooltipLate += AppendTooltip;
+            ModHook.OnNewGameStarted += Cheats.OnNewGameStarted;
+            ModHook.OnGameLoadedLate += Cheats.OnGameLoaded;
             ModHook.OnGameLoadedInit += DifficultyOverrides.Reset;
+            ModHelper.AddDebugFunction(ID, ModHelper.DEBUG_CATEGORY_MODDING, Loc.T("打开管理员面板 (Admin Panel)"), () => AdminHost.Visible = true, false);
             Log.Add(Loc.T("管理员面板已加载。按 ") + AdminHost.ToggleKey + Loc.T(" 打开/关闭。"));
         }
 
         public void OnDisable()
         {
+            ModHook.OnCreateTooltipLate -= AppendTooltip;
+            ModHook.OnNewGameStarted -= Cheats.OnNewGameStarted;
+            ModHook.OnGameLoadedLate -= Cheats.OnGameLoaded;
             ModHook.OnGameLoadedInit -= DifficultyOverrides.Reset;
+            ModHelper.RemoveDebugFunctions(ID);
             DifficultyOverrides.Reset();
-            if (host != null) UnityEngine.Object.Destroy(host);
+            if (host != null && !AdminHost.Quitting)
+            {
+                host.SetActive(false);
+                UnityEngine.Object.Destroy(host);
+            }
             host = null;
         }
     }
@@ -52,9 +62,8 @@ namespace AdminPanel
         public static float Scale = Settings.GetFloat("ui_scale", 0f);
         public static int FontSize = Settings.GetInt("font_size", 14);
         public static AdminHost Instance;
-        /// <summary>游戏请求退出后为 true：停止一切逐帧逻辑、协程和锁定写回，让进程能干净退出。</summary>
+        /// <summary>游戏请求退出后停止逐帧逻辑和锁定写回。</summary>
         public static bool Quitting;
-        static bool quitHooked;
 
         Rect win;
         Vector2 sideScroll, contentScroll;
@@ -84,7 +93,7 @@ namespace AdminPanel
             Loc.T("伤势、成瘾、幸运值"),
             Loc.T("当前难度的全部规则参数（含四档原版值），可保存为自定义覆盖"),
             Loc.T("地下网络升级（解锁/锁回）、开局特性（添加/移除）、势力特性"),
-            Loc.T("开局能力点、特性槽、首局解锁、开局赠送资金/物品、总局数"),
+            Loc.T("开局能力点、特性槽、首局解锁、开局赠送资金/物品"),
             Loc.T("主背包与各类容器的格子尺寸"),
             Loc.T("资金保护、零证据、无限预算、必定讲价成功、刮刮乐头奖、彩票操纵……"),
             Loc.T("PlayerStore / StoreStation / SecData / HealthData / 客流 / 当前顾客 的所有原始字段（可锁定）"),
@@ -94,7 +103,7 @@ namespace AdminPanel
         void Awake()
         {
             Instance = this;
-            if (!quitHooked) { quitHooked = true; Application.quitting += OnQuitting; }
+            Application.quitting += OnQuitting;
             float w = Settings.GetFloat("win_w", 1180), h = Settings.GetFloat("win_h", 760);
             win = new Rect(Settings.GetFloat("win_x", 60), Settings.GetFloat("win_y", 40), w, h);
             CreateBlocker();
@@ -127,24 +136,24 @@ namespace AdminPanel
             go.SetActive(false);
         }
 
-        static void OnQuitting()
+        void OnQuitting()
         {
             if (Quitting) return;
             Quitting = true;
             Visible = false;
             try { Settings.Save(); } catch { }
-            if (Instance != null)
-            {
-                Instance.StopAllCoroutines();
-                Instance.enabled = false;
-                try { UnityEngine.Object.Destroy(Instance.gameObject); } catch { }
-            }
+            enabled = false;
+            UnityEngine.Object.Destroy(gameObject);
         }
 
         void OnDestroy()
         {
-            StopAllCoroutines();
-            if (Instance == this) Instance = null;
+            Application.quitting -= OnQuitting;
+            if (Instance != this) return;
+            Instance = null;
+            Visible = false;
+            ItemCatalog.Reset();
+            Locks.Clear();
         }
 
         float EffectiveScale => Scale > 0.1f ? Scale : Mathf.Clamp(Screen.height / 1080f, 0.75f, 2f);
@@ -152,6 +161,7 @@ namespace AdminPanel
         void Update()
         {
             if (Quitting) return;
+            Game.TrackRun();
             if (Input.GetKeyDown(ToggleKey)) { Visible = !Visible; if (!Visible) SaveWin(); }
             StatusHud.Tick();
             bool hud = StatusHud.ShouldShow && hudRect.width > 0;
@@ -178,7 +188,7 @@ namespace AdminPanel
         void LateUpdate()
         {
             if (Quitting) return;
-            Game.TrackRun();
+            ItemCatalog.Tick();
             Locks.Apply();
             Cheats.Tick();
             Highlighter.Tick();
@@ -342,6 +352,5 @@ namespace AdminPanel
         }
 
         public static void GoTo(int t) { if (Instance != null) { Instance.tab = t; Instance.contentScroll = Vector2.zero; } }
-        public static void StartRoutine(System.Collections.IEnumerator r) { if (Instance != null && !Quitting) Instance.StartCoroutine(r); }
     }
 }

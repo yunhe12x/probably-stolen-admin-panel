@@ -180,8 +180,8 @@ namespace AdminPanel
 
             // ================= StoreClient 顾客 =================
             D("StoreClient.clientCash", Loc.T("顾客现金"), Loc.T("顾客手上的现金（部分类型使用）。"));
-            D("StoreClient.buyPriceModifier", Loc.T("收购价修正 %"), Loc.T("顾客买你东西时对价格的修正（正 = 愿意多付）。"));
-            D("StoreClient.sellPriceModifier", Loc.T("出售价修正 %"), Loc.T("顾客卖给你东西时的价格修正。"));
+            D("StoreClient.buyPriceModifier", Loc.T("买入价修正 %"), Loc.T("玩家从顾客处买入物品时的价格修正。"));
+            D("StoreClient.sellPriceModifier", Loc.T("出售价修正 %"), Loc.T("顾客的 sellPriceModifier 原始字段。实际售价以柜台显示为准。"));
             D("StoreClient.clientImpatience", Loc.T("不耐烦度"), Loc.T("越高越快离开。"));
             D("StoreClient.reportReward", Loc.T("举报奖励"), Loc.T("举报该顾客（通缉犯）可得的奖励。"));
             D("StoreClient.reputationPenalty", Loc.T("举报声望惩罚"), null);

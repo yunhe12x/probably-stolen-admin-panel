@@ -63,6 +63,10 @@ namespace AdminPanel
                 titleProvider = original.titleProvider,
                 subtitleProvider = original.subtitleProvider,
                 iconKey = original.iconKey,
+                unranked = original.unranked,
+                standIn = original.standIn,
+                achievementsDisabled = original.achievementsDisabled,
+                hideEffectLines = original.hideEffectLines,
                 rules = rules
             };
             current.notes.AddRange(original.notes);
@@ -93,6 +97,7 @@ namespace AdminPanel
         internal static void Clear()
         {
             values.Clear();
+            Reset();
             Persist();
         }
 

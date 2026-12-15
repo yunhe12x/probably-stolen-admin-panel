@@ -49,9 +49,9 @@ namespace AdminPanel
             string budget = c.useClientBudget ? Ui.Col(Safe.Get(() => c.GetBudget()).ToString("N0"), Ui.Good) : Ui.Col(Loc.T("不限"), Ui.Good);
             GUILayout.Label(Loc.T("势力 ") + Ui.Col(Game.FactionName(c.clientFaction), Ui.Info) + Loc.T("   意图 ") + Ui.Col(Game.IntentName(c.clientIntent), Ui.Accent)
                 + Loc.T("   预算 ") + budget + (c.clientCash != 0 ? Loc.T("   现金 ") + c.clientCash : "")
-                + (c.buyPriceModifier != 0 ? Loc.T("   收购价修正 ") + c.buyPriceModifier + "%" : "") + (c.sellPriceModifier != 0 ? Loc.T("   出售价修正 ") + c.sellPriceModifier + "%" : "")
+                + (c.buyPriceModifier != 0 ? Loc.T("   买入价修正 ") + c.buyPriceModifier + "%" : "") + (c.sellPriceModifier != 0 ? Loc.T("   出售价修正 ") + c.sellPriceModifier + "%" : "")
                 + (c.isOfferWholesale ? Loc.T("   批发折扣 ") + c.wholesaleDiscount + "%" : ""), Ui.Value);
-            Ui.Hint(Loc.T("顾客概况"), Loc.T("势力：交易会影响该势力声望。\n意图：决定他是来买、卖还是别的。\n预算：他最多能花多少（不限 = 没有预算限制）。\n收购/出售价修正：在物品价值基础上的百分比调整。"));
+            Ui.Hint(Loc.T("顾客概况"), Loc.T("势力：交易会影响该势力声望。\n意图：决定他是来买、卖还是别的。\n预算：他最多能花多少（不限 = 没有预算限制）。\n买入价修正在玩家向顾客买东西时生效。"));
 
             if (c.IsClientBuying())
             {

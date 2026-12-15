@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -27,7 +26,9 @@ namespace AdminPanel
         public static readonly List<string> Categories = new List<string>();
         // 能"点在"其它物品上的工具（钥匙卡、螺丝刀、维修材料…）保留一个常驻探针，用于需求分析
         public static readonly Dictionary<string, GameItem> ToolProbes = new Dictionary<string, GameItem>();
-        public static bool Building, Built;
+        static List<KeyValuePair<string, string>> pending;
+        public static bool Building => pending != null;
+        public static bool Built { get; private set; }
         public static int Progress, Total;
 
         static readonly Dictionary<string, string> catNames = new Dictionary<string, string>
@@ -44,25 +45,66 @@ namespace AdminPanel
 
         public static string CatName(string cls) => catNames.TryGetValue(cls, out string n) ? n : cls;
 
-        public static IEnumerator Build()
+        // 场景卸载会销毁探针。目录、配方和图标也不能跨局复用。
+        internal static void Reset(bool destroyProbes = false)
         {
-            if (Building) yield break;
-            Building = true; Built = false; All.Clear(); ById.Clear(); Categories.Clear(); Progress = 0;
-            foreach (var p in ToolProbes.Values) { try { p.Destroy(); } catch { } }
+            if (destroyProbes)
+                foreach (var p in ToolProbes.Values) { try { p.Destroy(); } catch { } }
+            pending = null;
+            Built = false;
+            Progress = Total = 0;
+            All.Clear();
+            ById.Clear();
+            Categories.Clear();
             ToolProbes.Clear();
-            var pairs = new List<KeyValuePair<string, string>>();
+            Requirements.ClearCache();
+        }
+
+        public static void BeginBuild()
+        {
+            if (Building || !Game.InRun || AdminHost.Quitting) return;
+            Reset(destroyProbes: true);
+            pending = new List<KeyValuePair<string, string>>();
+        }
+
+        // 只在面板自身的 LateUpdate 内分批处理，不在 GUI 回调里创建样本。
+        internal static void Tick()
+        {
+            if (!Building) return;
+            if (!Game.InRun) { Reset(); return; }
             try
             {
-                foreach (string cls in DirectoryMaster.GetDictionaryClassNameList<GameItem>())
-                    foreach (string id in DirectoryMaster.GetIdentifierList<GameItem>(cls))
-                        pairs.Add(new KeyValuePair<string, string>(id, CatName(cls)));
+                if (Total == 0)
+                {
+                    foreach (string cls in DirectoryMaster.GetDictionaryClassNameList<GameItem>())
+                        foreach (string id in DirectoryMaster.GetIdentifierList<GameItem>(cls))
+                            if (!string.IsNullOrEmpty(id)) pending.Add(new KeyValuePair<string, string>(id, CatName(cls)));
+                    Total = pending.Count;
+                    if (Total == 0) { Reset(); Log.Add(Loc.T("无法读取物品目录，请稍后重试。")); return; }
+                }
+                ReadBatch();
+                if (Progress < Total) return;
+                Categories.Sort(StringComparer.Ordinal);
+                All.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCulture));
+                pending = null;
+                Built = true;
+                Requirements.ClearCache();
+                Log.Add(Loc.T("物品目录建立完成：") + All.Count + Loc.T(" 种"));
             }
-            catch (Exception e) { Log.Error(Loc.T("读取物品目录"), e); }
-            Total = pairs.Count;
-            int budget = 0;
-            foreach (var p in pairs)
+            catch (Exception e)
             {
-                if (ById.ContainsKey(p.Key)) { Progress++; continue; }
+                Reset(destroyProbes: true);
+                Log.Error(Loc.T("读取物品目录"), e);
+            }
+        }
+
+        static void ReadBatch()
+        {
+            int end = Math.Min(Total, Progress + 12);
+            for (; Progress < end; Progress++)
+            {
+                var p = pending[Progress];
+                if (ById.ContainsKey(p.Key)) continue;
                 ItemInfo info = new ItemInfo { Id = p.Key, Category = p.Value };
                 GameItem probe = null;
                 try
@@ -98,13 +140,7 @@ namespace AdminPanel
                 info.SearchKey = (info.Id + " " + info.Name + " " + info.Category).ToLowerInvariant();
                 All.Add(info); ById[info.Id] = info;
                 if (!Categories.Contains(info.Category)) Categories.Add(info.Category);
-                Progress++;
-                if (++budget >= 12) { budget = 0; yield return null; }
             }
-            Categories.Sort(StringComparer.Ordinal);
-            All.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.CurrentCulture));
-            Building = false; Built = true;
-            Log.Add(Loc.T("物品目录建立完成：") + All.Count + Loc.T(" 种"));
         }
 
         public static string NameOf(string id) => ById.TryGetValue(id ?? "", out ItemInfo i) ? i.Name : id;

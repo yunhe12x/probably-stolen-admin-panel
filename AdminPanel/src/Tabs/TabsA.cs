@@ -355,7 +355,7 @@ namespace AdminPanel
                 var list = Trade.WhatClientBuys(c);
                 int budget = c.useClientBudget ? Safe.Get(() => c.GetBudget()) : int.MaxValue;
                 Ui.BeginSection(Loc.T("他会买你的哪些物品（") + list.Count + Loc.T(" 件）"),
-                    Loc.T("根据他的想买类型/指定物品/拒收名单，在你拥有的全部物品中筛选。估价 = 含零售加价的当前价值 × (1+收购价修正)。放上柜台后会叠加更多顾客相关特征，以柜台显示为准。"));
+                    Loc.T("根据他的想买类型/指定物品/拒收名单，在你拥有的全部物品中筛选。仅在顾客和难度都允许时计入零售加价。柜台上的其他价格调整以游戏显示为准。"));
                 if (c.useClientBudget) Ui.InfoRow(Loc.T("剩余预算"), budget.ToString("N0") + Loc.T("  —— 超出预算的物品他买不起（可先'让价'提高预算）"));
                 long sumAfford = 0;
                 foreach (var s in list.Take(80))

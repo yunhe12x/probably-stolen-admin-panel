@@ -389,6 +389,14 @@ namespace AdminPanel
         /// <summary>客人会买你哪些物品（遍历你拥有的全部物品）。</summary>
         static StoreClient cacheClient; static float cacheTime; static List<Sellable> cache;
 
+        internal static void ClearCache()
+        {
+            cacheClient = null;
+            cache = null;
+            Special.Clear();
+            UnreachableWanted = 0;
+        }
+
         public static List<Sellable> WhatClientBuys(StoreClient c, int max = 200)
         {
             if (c == cacheClient && cache != null && Time.realtimeSinceStartup - cacheTime < 1f) return cache;
@@ -403,6 +411,8 @@ namespace AdminPanel
             var special = new List<Sellable>();
             Special = special;
             if (c == null || !(c.IsClientBuying())) return res;
+            // 预估把自己的货放到柜台时的零售加价。buyPriceModifier 只用于玩家买入的货。
+            bool markup = c.acceptRetailMarkup && Difficulty.Rules.retailMarkup > 0;
             foreach (GameItem it in Game.OwnedItems())
             {
                 if (res.Count >= max) break;
@@ -413,11 +423,10 @@ namespace AdminPanel
                 if (!where.Sellable)
                 {
                     UnreachableWanted++;
-                    if (special.Count < 50) special.Add(new Sellable { Item = it, Price = Safe.Get(() => it.GetCurrentValue(true), 0), Affordable = false, Reason = where.Why, Where = where });
+                    if (special.Count < 50) special.Add(new Sellable { Item = it, Price = Safe.Get(() => it.GetCurrentValue(forceMarkup: markup), 0), Affordable = false, Reason = where.Why, Where = where });
                     continue;
                 }
-                long price = Safe.Get(() => it.GetCurrentValue(c.acceptRetailMarkup || true), 0);
-                if (c.buyPriceModifier != 0) price = price * (100 + c.buyPriceModifier) / 100;
+                long price = Safe.Get(() => it.GetCurrentValue(forceMarkup: markup), 0);
                 bool afford = !c.useClientBudget || price <= Safe.Get(() => c.GetBudget());
                 string reason = null;
                 if (c.isRequireVariety && Safe.Get(() => c.IsItemInVarietyList(it))) reason = Loc.T("已买过同类（要求多样性）");

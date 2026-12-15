@@ -14,6 +14,14 @@ namespace AdminPanel
         static GameItem toolSelected;
         static string queryId; static GameItem queryProbe;
 
+        internal static void Reset()
+        {
+            pending = null;
+            toolSelected = queryProbe = null;
+            queryId = null;
+            page = 0;
+        }
+
         public static void Draw()
         {
             Ui.H1(Loc.T("需求与用途"));
@@ -36,7 +44,9 @@ namespace AdminPanel
                 pending = Game.OwnedItems().Where(i => i != null && Requirements.Analyze(i).Any(r => r.Blocking)).ToList();
                 pendingTime = Time.realtimeSinceStartup;
             }
-            var groups = pending.GroupBy(i => Ui.StripTags(Requirements.Analyze(i).First(r => r.Blocking).Title).Split('（')[0]).ToList();
+            // 修复或解锁后，缓存里的物品可能已没有阻塞项。
+            var groups = pending.Select(i => Requirements.Analyze(i).FirstOrDefault(r => r.Blocking))
+                .Where(r => r != null).GroupBy(r => Ui.StripTags(r.Title).Split('（')[0]).ToList();
             GUILayout.BeginHorizontal();
             foreach (var g in groups) GUILayout.Label(Ui.Col(g.Key + " ×" + g.Count(), Ui.Warn) + "   ", Ui.Value);
             GUILayout.FlexibleSpace();
@@ -119,7 +129,7 @@ namespace AdminPanel
         static void Query()
         {
             Ui.Para(Loc.T("查询任意物品（不必持有）：它会被什么卡住、需要什么，以及哪些工具能用在它上面。会临时生成一个样本来分析，分析完自动销毁。"));
-            if (!ItemCatalog.Built) { if (!ItemCatalog.Building && Ui.Btn(Loc.T("建立物品目录"), null, Ui.ButtonPrimary)) AdminHost.StartRoutine(ItemCatalog.Build()); else Ui.Note(Loc.T("建立中 ") + ItemCatalog.Progress + "/" + ItemCatalog.Total); return; }
+            if (!ItemCatalog.Built) { if (!ItemCatalog.Building && Ui.Btn(Loc.T("建立物品目录"), null, Ui.ButtonPrimary)) ItemCatalog.BeginBuild(); else Ui.Note(Loc.T("建立中 ") + ItemCatalog.Progress + "/" + ItemCatalog.Total); return; }
             queryFilter = Widgets.Search("query_filter", queryFilter, Loc.T("搜索物品"));
             if (!string.IsNullOrEmpty(queryFilter))
             {

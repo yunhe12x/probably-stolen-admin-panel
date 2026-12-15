@@ -22,7 +22,7 @@ namespace AdminPanel
             if (!ItemCatalog.Built)
             {
                 if (ItemCatalog.Building) { Ui.Para(Loc.T("正在建立物品目录… ") + ItemCatalog.Progress + "/" + ItemCatalog.Total + Loc.T("（分帧进行，不影响游戏）")); }
-                else if (sub <= 1) { Ui.Para(Loc.T("首次使用需要建立物品目录（创建每种物品一次以读取名称和图标，约数秒）。")); if (Ui.Btn(Loc.T("建立物品目录"), null, Ui.ButtonPrimary)) AdminHost.StartRoutine(ItemCatalog.Build()); return; }
+                else if (sub <= 1) { Ui.Para(Loc.T("首次使用需要建立物品目录（创建每种物品一次以读取名称和图标，约数秒）。")); if (Ui.Btn(Loc.T("建立物品目录"), null, Ui.ButtonPrimary)) ItemCatalog.BeginBuild(); return; }
             }
             TargetBar();
             switch (sub)
@@ -251,7 +251,7 @@ namespace AdminPanel
                     foreach (var r in me.Recipes)
                         ownRecipes.Add(Loc.T("「") + (string.IsNullOrEmpty(r.customName) ? Loc.T("配方") : Ui.StripTags(r.customName)) + Loc.T("」 材料：") + string.Join(Loc.T("、"), r.requiredMaterials.Select(f => Ui.StripTags(f.displayName) + (f.amount > 0 ? "×" + f.amount : "")))
                             + (r.requiredTools.Count > 0 ? Loc.T("  工具：") + string.Join(Loc.T("、"), r.requiredTools.Select(f => Ui.StripTags(f.displayName))) : ""));
-                foreach (var c in ClientCatalog.BuyersOf(probe)) buyers.Add(c.Name + Loc.T("（") + Game.FactionName(c.Faction) + Loc.T("，预算约 ") + c.Budget + (c.BuyMod != 0 ? Loc.T("，价格修正 ") + c.BuyMod + "%" : "") + Loc.T("）"));
+                foreach (var c in ClientCatalog.BuyersOf(probe)) buyers.Add(c.Name + Loc.T("（") + Game.FactionName(c.Faction) + Loc.T("，预算约 ") + c.Budget + Loc.T("）"));
             }
             finally { if (temp) Safe.Run(Loc.T("销毁探针"), () => probe.Destroy()); }
         }
@@ -259,7 +259,7 @@ namespace AdminPanel
         public static void Draw()
         {
             Ui.H1(Loc.T("物品关系与依赖"));
-            if (!ItemCatalog.Built) { Ui.Para(Loc.T("需要先建立物品目录（会读取每台机器的配方）。")); if (!ItemCatalog.Building && Ui.Btn(Loc.T("建立物品目录"), null, Ui.ButtonPrimary)) AdminHost.StartRoutine(ItemCatalog.Build()); else Ui.Note(ItemCatalog.Progress + "/" + ItemCatalog.Total); return; }
+            if (!ItemCatalog.Built) { Ui.Para(Loc.T("需要先建立物品目录（会读取每台机器的配方）。")); if (!ItemCatalog.Building && Ui.Btn(Loc.T("建立物品目录"), null, Ui.ButtonPrimary)) ItemCatalog.BeginBuild(); else Ui.Note(ItemCatalog.Progress + "/" + ItemCatalog.Total); return; }
             if (!ClientCatalog.Analyzed) { GUILayout.BeginHorizontal(); Ui.Note(Loc.T("尚未分析顾客偏好，'哪些顾客会买'将为空。")); if (Ui.Btn(Loc.T("分析顾客偏好"), Loc.T("创建每种顾客一次，读取想买/拒收清单（约 1-2 秒）。"), Ui.ButtonSmall)) { ClientCatalog.Analyze(); Compute(); } GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); }
             filter = Widgets.Search("rel_filter", filter, Loc.T("搜索要查看的物品"));
             if (!string.IsNullOrEmpty(filter))
@@ -320,7 +320,7 @@ namespace AdminPanel
                 Ui.BeginSection(Loc.T("当前顾客（可直接修改）"));
                 Widgets.ClientCard(cur, -1);
                 if (cur.useClientBudget) Ui.IntRow(Loc.T("预算"), cur.GetBudget(), v => cur.OverrideBudget(v), new Doc { Title = Loc.T("顾客预算"), Desc = Loc.T("他还能花的钱。买东西超出预算会被拒绝。") }, "budget", 100, 1000);
-                Ui.IntRow(Loc.T("收购价修正 %"), cur.buyPriceModifier, v => cur.buyPriceModifier = v, Docs.Get("StoreClient.buyPriceModifier"), "buyPriceModifier", 5);
+                Ui.IntRow(Loc.T("买入价修正 %"), cur.buyPriceModifier, v => cur.buyPriceModifier = v, Docs.Get("StoreClient.buyPriceModifier"), "buyPriceModifier", 5);
                 Ui.IntRow(Loc.T("出售价修正 %"), cur.sellPriceModifier, v => cur.sellPriceModifier = v, Docs.Get("StoreClient.sellPriceModifier"), "sellPriceModifier", 5);
                 Ui.BoolRow(Loc.T("拒绝一切讲价"), cur.alwaysRejectBadBargain, v => cur.alwaysRejectBadBargain = v, Docs.Get("StoreClient.alwaysRejectBadBargain"));
                 Ui.BoolRow(Loc.T("讲价失败不离开"), cur.staysAfterFailedBargain, v => cur.staysAfterFailedBargain = v, Docs.Get("StoreClient.staysAfterFailedBargain"));
@@ -353,7 +353,7 @@ namespace AdminPanel
                 GUILayout.Label(c.Id, Ui.LabelDim, GUILayout.Width(230));
                 if (ClientCatalog.Analyzed)
                     GUILayout.Label(c.Error != null ? Ui.Col(Loc.T("错误:") + c.Error, Ui.Bad) : Game.FactionName(c.Faction) + " · " + Game.IntentName(c.Intent) + (c.Budget > 0 ? Loc.T(" · 预算") + c.Budget : "") + (c.Wanted ? Ui.Col(Loc.T(" ·通缉"), Ui.Bad) : "") + (c.Aug ? Ui.Col(Loc.T(" ·改造人"), Ui.Bad) : ""), Ui.LabelSmall, GUILayout.Width(300));
-                string tip = c.Error != null ? c.Error : (Loc.T("想买：") + Game.TagList(c.BuyTags) + (c.BuyIds.Count > 0 ? Loc.T("；指定 ") + string.Join(Loc.T("、"), c.BuyIds.Select(ItemCatalog.NameOf)) : "") + Loc.T("\n拒收：") + Game.TagList(c.BlackTags.Concat(c.BlackIds)) + Loc.T("\n收购价修正 ") + c.BuyMod + Loc.T("%  出售价修正 ") + c.SellMod + Loc.T("%  冷却 ") + c.Cooldown + Loc.T(" 天"));
+                string tip = c.Error != null ? c.Error : (Loc.T("想买：") + Game.TagList(c.BuyTags) + (c.BuyIds.Count > 0 ? Loc.T("；指定 ") + string.Join(Loc.T("、"), c.BuyIds.Select(ItemCatalog.NameOf)) : "") + Loc.T("\n拒收：") + Game.TagList(c.BlackTags.Concat(c.BlackIds)) + Loc.T("\n买入价修正 ") + c.BuyMod + Loc.T("%  出售价修正 ") + c.SellMod + Loc.T("%  冷却 ") + c.Cooldown + Loc.T(" 天"));
                 var cc = c;
                 if (GUILayout.Button(Loc.T("插队"), Ui.ButtonSmall, GUILayout.Width(48))) Safe.Run(Loc.T("召唤 ") + c.Id, () => { PlayerStore.Instance.storeClientManager.AddNextClient(cc.Factory()); Log.Add(Loc.T("插队：") + cc.Name); });
                 Ui.Hint(c.Name, tip);

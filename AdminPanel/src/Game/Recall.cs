@@ -169,7 +169,14 @@ namespace AdminPanel
         static void Clear()
         {
             foreach (var v in History) Discard(v, false);
+            ResetRun();
+        }
+
+        // 场景已切换，不能把上个存档暂存的物品退到新存档。
+        internal static void ResetRun()
+        {
             History.Clear(); arrival.Clear(); pending = null;
+            pendingSeen = lastDay = -1;
         }
     }
 

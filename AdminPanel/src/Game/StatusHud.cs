@@ -48,7 +48,8 @@ namespace AdminPanel
                 if (GUILayout.Button(Loc.T("定位"), btn, GUILayout.Width(40))) { var it = s.Item; Safe.Run(Loc.T("定位"), () => Locator.Reveal(it)); }
                 GUILayout.EndHorizontal();
             }
-            if (sellList.Count > 4 && GUILayout.Button(sellExpanded ? Loc.T("收起") : Loc.T("还有 ") + (sellList.Count - 4) + Loc.T(" 件…"), btn)) sellExpanded = !sellExpanded;
+            int hidden = Math.Max(0, sellList.Count - 4) + Math.Max(0, specialList.Count - 3);
+            if (hidden > 0 && GUILayout.Button(sellExpanded ? Loc.T("收起") : Loc.T("还有 ") + hidden + Loc.T(" 件…"), btn)) sellExpanded = !sellExpanded;
 
             // 特殊位置：他也想要，但不在正常库存里（不计入「可卖」），标明位置类型
             if (specialList.Count == 0) return;
@@ -87,6 +88,18 @@ namespace AdminPanel
         static int styleFont;
 
         public static bool ShouldShow => Enabled && Game.InRun;
+
+        internal static void Reset()
+        {
+            nextCompute = 0;
+            title = "";
+            lines.Clear();
+            sellList.Clear();
+            specialList.Clear();
+            sellCats.Clear();
+            unowned = new List<GameItem>();
+            sellExpanded = false;
+        }
 
         public static void Tick()
         {
@@ -138,8 +151,8 @@ namespace AdminPanel
         {
             StoreReputation r = Safe.Get(() => StoreReputation.GetStoreReputation(faction));
             if (r == null) return "";
-            int v = Safe.Get(() => r.GetReputation());
-            return Loc.T("  声望 ") + Ui.Col(v.ToString(), v < 0 ? Ui.Bad : Ui.Text);
+            double v = Safe.Get(() => r.GetReputationExact());
+            return Loc.T("  声望 ") + Ui.Col(v.ToString("0.###"), v < 0 ? Ui.Bad : Ui.Text);
         }
 
         static void Identity(StoreClient c, List<string> L)

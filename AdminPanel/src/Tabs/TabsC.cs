@@ -198,7 +198,7 @@ namespace AdminPanel
             DifficultyOverrides.SetAutoApply(Ui.Toggle(Cheats.ApplyDifficultyOverrides, Cheats.ApplyDifficultyOverrides.Label, Cheats.ApplyDifficultyOverrides.Hint));
             if (preset != null && Ui.Btn(Loc.T("保存为自定义覆盖"), Loc.T("保存与当前难度预设不同的参数，并开启自动应用。"), Ui.ButtonPrimary))
                 DifficultyOverrides.Save(r, preset);
-            if (Ui.Btn(Loc.T("清除覆盖"), Loc.T("删除保存的自定义覆盖。"), Ui.ButtonSmall))
+            if (Ui.Btn(Loc.T("清除覆盖"), Loc.T("删除已保存的覆盖，并将当前规则恢复到所选难度的预设值。"), Ui.ButtonSmall))
                 DifficultyOverrides.Clear();
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
@@ -318,8 +318,6 @@ namespace AdminPanel
             Cheats.UnlockFirstRunPerks.Set(Ui.Toggle(Cheats.UnlockFirstRunPerks, Cheats.UnlockFirstRunPerks.Label, Cheats.UnlockFirstRunPerks.Hint));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            int runs = Safe.Get(() => SaveFiles.IndexLoad("totalRunCount", 0));
-            Ui.IntRow(Loc.T("总局数（全局记录）"), runs, v => Safe.Run(Loc.T("改总局数"), () => SaveFiles.IndexSave("totalRunCount", Math.Max(0, v))), new Doc { Title = Loc.T("总局数"), Desc = Loc.T("存档索引里记录的已开始局数。为 0 时游戏视为'首局'（锁定特性选择、展示新手引导）。"), Risk = Loc.T("只影响首局判定等元进度") }, "totalRunCount");
             Ui.EndSection();
 
             Ui.BeginSection(Loc.T("开局赠送"), Loc.T("开始新游戏时自动发放（OnNewGameStarted 时执行）。"));
@@ -336,7 +334,7 @@ namespace AdminPanel
                 Ui.BoolRow(Loc.T("跳过开场"), ng.skipIntro, v => ng.skipIntro = v, new Doc { Title = Loc.T("跳过开场"), Desc = Loc.T("跳过开场剧情（前 13 天的引导客人提前结束）。") });
                 Ui.BoolRow(Loc.T("无尽模式"), ng.endlessMode, v => ng.endlessMode = v, new Doc { Title = Loc.T("无尽模式"), Desc = Loc.T("不因剧情目标结束游戏。") });
                 Ui.BoolRow(Loc.T("关闭教程提示"), ng.disableTutorialHint, v => ng.disableTutorialHint = v, new Doc { Title = Loc.T("关闭教程提示") });
-                Ui.StringRow(Loc.T("难度 ID"), ng.difficultyId, v => ng.difficultyId = v, new Doc { Title = Loc.T("难度 ID"), Desc = Loc.T("cozy / normal / hard / challenge 或 Mod 难度 ID。") });
+                Ui.StringRow(Loc.T("难度 ID"), ng.difficultyId, v => ng.difficultyId = v, new Doc { Title = Loc.T("难度 ID"), Desc = Loc.T("cozy / normal / hard / challenge / custom 或 Mod 难度 ID。") });
                 Ui.InfoRow(Loc.T("开局类型 / 剧本"), ng.startType + " / " + ng.startScenarioId);
             }
             Ui.EndSection();
@@ -401,7 +399,8 @@ namespace AdminPanel
             Ui.EndSection();
 
             Ui.BeginSection(Loc.T("全部容器类物品（含还没拥有的）"));
-            if (!ItemCatalog.Built) { if (!ItemCatalog.Building && Ui.Btn(Loc.T("建立物品目录（读取容器原始尺寸）"), null, Ui.ButtonPrimary)) AdminHost.StartRoutine(ItemCatalog.Build()); else Ui.Note(Loc.T("建立中 ") + ItemCatalog.Progress + "/" + ItemCatalog.Total); Ui.EndSection(); return; }
+            if (!Game.InRun) { Ui.Note(Loc.T("此功能需要进入一局游戏（读档或开始新游戏）后才能使用。")); Ui.EndSection(); return; }
+            if (!ItemCatalog.Built) { if (!ItemCatalog.Building && Ui.Btn(Loc.T("建立物品目录（读取容器原始尺寸）"), null, Ui.ButtonPrimary)) ItemCatalog.BeginBuild(); else Ui.Note(Loc.T("建立中 ") + ItemCatalog.Progress + "/" + ItemCatalog.Total); Ui.EndSection(); return; }
             filter = Widgets.Search("cont_filter", filter, Loc.T("搜索容器"));
             foreach (var i in ItemCatalog.All.Where(x => x.ContainerW > 0 && (string.IsNullOrEmpty(filter) || x.SearchKey.Contains(filter.ToLowerInvariant()))).Take(150))
             {
@@ -611,7 +610,7 @@ namespace AdminPanel
             Ui.EndSection();
             Ui.BeginSection(Loc.T("缓存"));
             GUILayout.BeginHorizontal();
-            if (Game.InRun && Ui.Btn(Loc.T("重建物品目录"), Loc.T("重新扫描所有物品（安装/更新其它 Mod 后使用）。"))) AdminHost.StartRoutine(ItemCatalog.Build());
+            if (Game.InRun && Ui.Btn(Loc.T("重建物品目录"), Loc.T("重新扫描所有物品（安装/更新其它 Mod 后使用）。"))) ItemCatalog.BeginBuild();
             if (Game.InRun && Ui.Btn(Loc.T("重新分析顾客"), null)) { ClientCatalog.All = null; ClientCatalog.Analyze(); }
             if (Ui.Btn(Loc.T("恢复默认窗口位置"), null)) { Settings.SetFloat("win_x", 60); Settings.SetFloat("win_y", 40); Settings.SetFloat("win_w", 1180); Settings.SetFloat("win_h", 760); Log.Add(Loc.T("重启游戏后窗口恢复默认位置")); }
             GUILayout.FlexibleSpace();

@@ -323,7 +323,7 @@ namespace AdminPanel
             RowLabel(label, doc, raw);
             NumberInput(raw ?? label, value.ToString("0.###", CultureInfo.InvariantCulture), s =>
             {
-                if (float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v)) { set(v); return true; }
+                if (float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float v) && !float.IsNaN(v) && !float.IsInfinity(v)) { set(v); return true; }
                 return false;
             });
             if (GUILayout.Button("−", ButtonSmall, GUILayout.Width(26))) set((float)Math.Round(value - step, 4));
@@ -341,7 +341,7 @@ namespace AdminPanel
             RowLabel(label, doc, raw);
             NumberInput(raw ?? label, value.ToString("0.###", CultureInfo.InvariantCulture), s =>
             {
-                if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v)) { set(v); return true; }
+                if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out double v) && !double.IsNaN(v) && !double.IsInfinity(v)) { set(v); return true; }
                 return false;
             });
             if (GUILayout.Button("−", ButtonSmall, GUILayout.Width(26))) set(value - step);

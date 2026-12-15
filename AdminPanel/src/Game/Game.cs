@@ -36,10 +36,18 @@ namespace AdminPanel
         public static void TrackRun()
         {
             EmporiumEntry cur = InRun ? EmporiumEntry.Instance : null;
-            if (cur == lastEntry) return;
+            // Unity 重载场景时已销毁的旧对象也会等于 null。
+            if (ReferenceEquals(cur, lastEntry)) return;
             lastEntry = cur;
+            unownedCache = null;
+            Locks.Clear();
             Issues.ClearCache();
-            ItemCatalog.ToolProbes.Clear(); // 上一局场景里的探针已随场景销毁
+            ItemCatalog.Reset();
+            TabRequirements.Reset();
+            TabRelations.Select(null);
+            StatusHud.Reset();
+            Trade.ClearCache();
+            Recall.ResetRun();
             Highlighter.ClearAll();
             ScrollGrid.Clear();
             Log.Add(cur != null ? Loc.T("检测到进入游戏") : Loc.T("已回到主菜单"));

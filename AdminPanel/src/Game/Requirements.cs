@@ -223,10 +223,19 @@ namespace AdminPanel
 
         /// <summary>扫描你拥有的物品 + 全物品目录中的工具探针，找出能"点在"目标上的物品。</summary>
         static GameItem usableFor; static float usableTime; static List<Usable> usableCache;
+        static bool usableIncludesCatalog;
+        internal static void ClearCache()
+        {
+            ownedCounts = null;
+            usableFor = null;
+            usableCache = null;
+        }
+
         public static List<Usable> UsableOn(GameItem target, bool includeCatalog = true)
         {
-            if (target == usableFor && usableCache != null && Time.realtimeSinceStartup - usableTime < 1.5f) return usableCache;
-            usableFor = target; usableTime = Time.realtimeSinceStartup; usableCache = ComputeUsable(target, includeCatalog);
+            if (target == usableFor && includeCatalog == usableIncludesCatalog && usableCache != null && Time.realtimeSinceStartup - usableTime < 1.5f) return usableCache;
+            usableCache = ComputeUsable(target, includeCatalog);
+            usableFor = target; usableIncludesCatalog = includeCatalog; usableTime = Time.realtimeSinceStartup;
             return usableCache;
         }
 
@@ -239,7 +248,7 @@ namespace AdminPanel
                 if (s == null || s == target || seen.Contains(s.identifier)) continue;
                 if (Targets(s, target)) { seen.Add(s.identifier); res.Add(new Usable { Id = s.identifier, Name = s.name, Owned = s, Have = true, Effect = ToolEffect(s.identifier) }); }
             }
-            if (includeCatalog)
+            if (includeCatalog && ItemCatalog.Built)
                 foreach (var kv in ItemCatalog.ToolProbes)
                 {
                     if (seen.Contains(kv.Key)) continue;
