@@ -1,5 +1,7 @@
 # All-Seeing Admin Panel for Probably Stolen
 
+[Project homepage · Trade advisor demo](https://yunhe12x.github.io/projects/probably-stolen/)
+
 An in-game admin panel for **Probably Stolen** with customer and item inspection, a trade advisor, inventory highlights, and sandbox tools. Press **F7** for the panel and **F6** for the status HUD. Switch between English and Simplified Chinese in the title bar.
 
 ## Install and use
